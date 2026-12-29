@@ -76,8 +76,8 @@ Se a TV demora a responder, procure nesta ordem:
 
 1. **O script no meio do caminho.** O nosso mandava um sinal de "ligar" antes de cada comando. Só isso custava de 0,2 a 0,5 segundo por toque. Mande o sinal direto com `remote.send_command`.
 2. **O `delay_secs`.** O padrão do Home Assistant acrescenta espera entre comandos. Use `0`.
-3. **O cochilo do Broadlink.** Entre um comando e outro, o Wi-Fi dele parece entrar em economia de energia, e o próximo toque espera ele acordar. O campo `acordar` manda um pacote mínimo a cada 0,1 segundo enquanto o aparelho está em uso. No nosso, com 16 comandos em cada caso, o tempo típico (mediana) caiu de 147 para 54 milésimos de segundo.
-4. **O sinal do Wi-Fi.** Mesmo acordado, o nosso ainda tem picos de quase meio segundo. Ele só usa 2,4 GHz: deixe-o perto do roteador e evite repetidores. E se um pacote se perder, a biblioteca do Broadlink só tenta de novo depois de 1 segundo.
+3. **O cochilo do Broadlink.** Entre um comando e outro, o Wi-Fi dele parece entrar em economia de energia, e o próximo toque espera ele acordar. O campo `acordar` manda um pacote mínimo a cada 0,1 segundo enquanto o aparelho está escolhido. No nosso, com 16 comandos em cada caso, o tempo típico (mediana) caiu de 147 para 54 milésimos de segundo.
+4. **O repetidor de Wi-Fi.** Mesmo acordado, o nosso tinha picos de até 1 segundo. Medindo com `ping` cada trecho, o PC e o Home Assistant respondiam em 2 milésimos; só o repetidor e o que passava por ele demoravam. O Broadlink só usa 2,4 GHz: ligue-o direto no roteador. E se um pacote se perder, a biblioteca do Broadlink só tenta de novo depois de 1 segundo.
 
 ## 9. O mouse na Android TV
 

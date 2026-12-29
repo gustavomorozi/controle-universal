@@ -225,7 +225,6 @@ class Maestro:
         self.unico, self.ok, self.casinha, self.segurar = SemRepetido(), BotaoOk(), Casinha(), Segurar()
         self.cliques = Cliques()
         self.antes, self.ultimo, self.por_clique = None, 0.0, False
-        self.tocado = -9999.0
 
     @property
     def aparelho(self):
@@ -255,7 +254,6 @@ class Maestro:
             self.enviar(self.aparelho.chamada(tecla), 'letra', False)
 
     def agir(self, nome, repetido, origem, agora):
-        self.tocado = agora
         if nome == 'microfone':
             if not repetido and self.unico.vale(nome, origem, agora):
                 self.microfone()

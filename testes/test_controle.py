@@ -147,17 +147,14 @@ class TestMaestro(unittest.TestCase):
 
 
 class TestPecas(unittest.TestCase):
-    def test_acorda_o_emissor_so_em_uso(self):
+    def test_acorda_o_emissor_so_quando_escolhido(self):
         cfg = exemplo(aparelhos=[{'opcao': 'TV', 'acordar': '192.0.2.1'}, {'opcao': 'Outro'}])
         m = Maestro(cfg, lambda *a: None, lambda *a: None)
         a = Acordado(m)
         m.opcao = 'TV'
-        self.assertIsNone(a.endereco(100))
-        m.agir('cima', False, 'tecla', 100)
-        self.assertEqual(a.endereco(200), '192.0.2.1')
-        self.assertIsNone(a.endereco(800))
+        self.assertEqual(a.endereco(), '192.0.2.1')
         m.opcao = 'Outro'
-        self.assertIsNone(a.endereco(101))
+        self.assertIsNone(a.endereco())
 
     def test_soltura_perdida(self):
         ok, s = BotaoOk(), Segurar()
