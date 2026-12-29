@@ -96,7 +96,7 @@ class Entrada:
         self.k.CreateMutexW(None, False, 'ControleUniversalHA')
         if C.get_last_error() == 183:
             raise SystemExit('já está rodando')
-        self.nomes, self.pendentes, self.ganchos, self.novos = {}, [], [], set()
+        self.nomes, self.ganchos, self.novos, self.cliques = {}, [], set(), maestro.cliques
         self.mexeu = -9.0
         # o Windows guarda só o endereço destas funções: precisam continuar vivas
         self._proc, self._gt, self._gm = WNDPROC(self._janela), HOOKPROC(self._gancho_tecla), HOOKPROC(self._gancho_mouse)
@@ -136,8 +136,8 @@ class Entrada:
                 self.u.UnhookWindowsHookEx(g)
             self.ganchos = []
             self.teclado.presas.clear()
-            while self.pendentes:
-                self._devolver(self.pendentes.pop(0)[2])
+            for volta in self.cliques.limpar():
+                self._devolver(volta)
         self.maestro.soltar_tudo()
         self._raw(desvia, 1, 6)
         self._raw(desvia, 1, 2)
@@ -169,7 +169,7 @@ class Entrada:
                         if time.monotonic() - self.mexeu < 0.4:
                             return 1
                     elif w in CLIQUES:  # segura o clique até o Raw Input dizer de quem é
-                        self.pendentes.append((time.monotonic(), *CLIQUES[w]))
+                        self.cliques.gancho(*CLIQUES[w], time.monotonic())
                         return 1
         except Exception as x:
             log('gancho do mouse:', x)
@@ -182,17 +182,20 @@ class Entrada:
             x, y = struct.unpack('<ii', corpo[12:20])
             relativo = not int.from_bytes(corpo[0:2], 'little') & 1
             if (x or y) and relativo and self.mouse and a and a.mouse:
-                self.mouse.mover(x, y, agora)
+                self.mouse.mover(x, y)
         botoes = int.from_bytes(corpo[4:6], 'little')
         for bit in (1, 2, 4, 8, 16, 32):
-            p = next((p for p in self.pendentes if p[1] == bit), None) if botoes & bit else None
-            if not p:
-                continue
-            self.pendentes.remove(p)
-            if not meu:
-                self._devolver(p[2])
-            elif bit in (1, 2, 4):
-                self.maestro.agir({1: 'ok', 2: 'ok_solto', 4: 'voltar'}[bit], False, 'clique', agora)
+            if botoes & bit:
+                self._clique(self.cliques.raw(bit, meu, agora), agora)
+
+    def _clique(self, resultado, agora):
+        if not resultado:
+            return
+        de_quem, valor = resultado
+        if de_quem == 'devolver':
+            self._devolver(valor)
+        elif valor in (1, 2, 4):
+            self.maestro.agir({1: 'ok', 2: 'ok_solto', 4: 'voltar'}[valor], False, 'clique', agora)
 
     def _janela(self, h, m, w, l):
         try:
@@ -217,8 +220,8 @@ class Entrada:
                         log('botão desconhecido', hex(codigo))
             elif m == WM_TIMER:
                 self.maestro.tempo(agora)
-                while self.pendentes and agora - self.pendentes[0][0] > 0.12:
-                    self._devolver(self.pendentes.pop(0)[2])
+                for resultado in self.cliques.vencidos(agora):
+                    self._clique(resultado, agora)
             elif m == WM_ESCOLHA:
                 self._ajustar()
         except Exception as x:

@@ -139,6 +139,59 @@ class Segurar:
         return self.nome if self.nome and agora - self.desde > 0.4 else None
 
 
+class Cliques:
+    """Clique preso pelo gancho até o próprio mouse dizer de quem é.
+    Os dois avisos chegam em qualquer ordem, e o de soltar pode faltar em um deles."""
+    PRAZO = 0.12
+
+    def __init__(self):
+        self.pendentes, self.adiantados, self.do_controle = [], [], set()
+        self.viu_soltar = False  # sem nunca ver a soltura, "segurar" seria chute
+
+    def gancho(self, bit, volta, agora):
+        a = next((x for x in self.adiantados if x[1] == bit and agora - x[0] < self.PRAZO), None)
+        if a:
+            self.adiantados.remove(a)
+        else:
+            self.pendentes.append((agora, bit, volta))
+
+    def _marca(self, bit):
+        if bit in (1, 4, 16):
+            self.do_controle.add(bit)
+        else:
+            self.do_controle.discard(bit // 2)
+            self.viu_soltar = self.viu_soltar or bit == 2
+
+    def raw(self, bit, meu, agora):
+        """('meu', bit), ('devolver', código) ou None."""
+        p = next((x for x in self.pendentes if x[1] == bit), None)
+        if p:
+            self.pendentes.remove(p)
+        if not meu:
+            return ('devolver', p[2]) if p else None
+        if not p:
+            self.adiantados = [x for x in self.adiantados if agora - x[0] < self.PRAZO] + [(agora, bit)]
+        self._marca(bit)
+        return 'meu', bit
+
+    def vencidos(self, agora):
+        prontos = []
+        while self.pendentes and agora - self.pendentes[0][0] > self.PRAZO:
+            _, bit, volta = self.pendentes.pop(0)
+            if bit in (2, 8, 32) and bit // 2 in self.do_controle:  # soltou o que o controle apertou
+                self._marca(bit)
+                prontos.append(('meu', bit))
+            else:
+                prontos.append(('devolver', volta))
+        return prontos
+
+    def limpar(self):
+        volta = [x[2] for x in self.pendentes]
+        self.pendentes, self.adiantados = [], []
+        self.do_controle.clear()
+        return volta
+
+
 MODOS = ('off', 'cool', 'heat', 'dry', 'fan_only')
 ALETAS = ('stop', 'swing', 'horizontal', 'both')
 
@@ -170,6 +223,7 @@ class Maestro:
         self.cfg, self.enviar, self.falar, self.microfone, self.mouse, self.log = cfg, enviar, falar, microfone, mouse, log
         self.opcao, self.clima = None, {}
         self.unico, self.ok, self.casinha, self.segurar = SemRepetido(), BotaoOk(), Casinha(), Segurar()
+        self.cliques = Cliques()
         self.antes, self.ultimo, self.por_clique = None, 0.0, False
         self.tocado = -9999.0
 
@@ -219,7 +273,7 @@ class Maestro:
         if nome == 'ok':
             if not repetido:
                 self.ok.desceu(agora)
-                self.por_clique = origem == 'clique'
+                self.por_clique = origem == 'clique' and self.cliques.viu_soltar
             elif self.ok.segurou(agora):  # a tecla repetindo prova que ainda está apertada
                 self.energia(agora)
             return
@@ -227,11 +281,9 @@ class Maestro:
             if not self.ok.subiu(agora):
                 return
             nome = 'ok'
-            if origem == 'clique' and a.mouse and self.mouse and self.mouse.e_clique(agora):
+            if origem == 'clique' and a.mouse and self.mouse and self.mouse.pronto:
                 self.mouse.clicar()
                 return
-        elif self.mouse:
-            self.mouse.usou_tecla(agora)
         if not self.unico.vale(nome, origem, agora):
             return
         if not repetido:

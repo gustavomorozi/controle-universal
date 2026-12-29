@@ -19,25 +19,16 @@ class MouseTV(threading.Thread):
         self.querer, self.p, self.pronto = False, None, False
         self.dx = self.dy = self.cliques = 0
         self.trava, self.acorda = threading.Lock(), threading.Event()
-        self.moveu = self.outra = -99.0
 
     def escolher(self, sim):
         self.querer = sim
         self.acorda.set()
 
-    def mover(self, dx, dy, agora):
+    def mover(self, dx, dy):
         with self.trava:
             self.dx += dx
             self.dy += dy
-        self.moveu = agora
         self.acorda.set()
-
-    def usou_tecla(self, agora):
-        self.outra = agora
-
-    def e_clique(self, agora):
-        """OK logo depois de mexer o ponteiro é clique; depois de uma seta, é o OK da TV."""
-        return self.pronto and self.moveu > self.outra and agora - self.moveu < 8
 
     def clicar(self):
         with self.trava:

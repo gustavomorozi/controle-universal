@@ -83,7 +83,7 @@ Se a TV demora a responder, procure nesta ordem:
 
 O Android tem um comando de testes, o `hid`, que cria um teclado ou mouse virtual. Pela depuração de rede (`adb shell hid -`), o PC cria um mouse dentro da TV e repassa o movimento do controle. O ponteiro aparece como o de um mouse comum.
 
-O OK é clique ou é OK? Se você mexeu o ponteiro há pouco, é clique. Se usou uma seta depois disso, é o OK da TV.
+Com o ponteiro ligado, o OK do controle já chega ao PC como clique, então é clique na TV também. Com ele desligado, chega como Enter e é o OK da TV.
 
 ## 10. Testar sem irritar ninguém
 

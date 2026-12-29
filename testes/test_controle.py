@@ -14,7 +14,7 @@ sys.path.insert(0, str(RAIZ))
 from controle import rede as modulo_rede  # noqa: E402
 from controle.acordado import Acordado  # noqa: E402
 from controle.config import Config, apelido  # noqa: E402
-from controle.logica import BotaoOk, Maestro, Segurar, Teclado, clima_mudou  # noqa: E402
+from controle.logica import BotaoOk, Cliques, Maestro, Segurar, Teclado, clima_mudou  # noqa: E402
 from controle.mouse_tv import MouseTV  # noqa: E402
 
 modulo_rede.log = lambda *a: None
@@ -114,7 +114,11 @@ class TestMaestro(unittest.TestCase):
 
     def test_ok_segurado_com_o_mouse_ligado(self):
         self.m.agir('ok', False, 'clique', 10)
-        for t in (10.5, 11.05, 11.5):
+        self.m.tempo(11.5)
+        self.assertEqual(self.nomes(), [])  # nunca viu soltar: não arrisca desligar
+        self.m.cliques.viu_soltar = True
+        self.m.agir('ok', False, 'clique', 20)
+        for t in (20.5, 21.05, 21.5):
             self.m.tempo(t)
         self.assertEqual(self.nomes(), ['energia'])
 
@@ -170,12 +174,28 @@ class TestPecas(unittest.TestCase):
 
     def test_mouse_reparte_o_movimento(self):
         m = MouseTV('adb', 'tv')
-        m.mover(300, -5, 1)
+        m.mover(300, -5)
         self.assertEqual([m.tirar()[:2] for _ in range(4)], [(127, -5), (127, 0), (46, 0), (0, 0)])
-        m.pronto = True
-        self.assertTrue(m.e_clique(2))
-        m.usou_tecla(3)
-        self.assertFalse(m.e_clique(4))
+
+    def test_soltura_do_clique_so_pelo_gancho(self):
+        c = Cliques()
+        c.gancho(1, 2, 10)
+        self.assertEqual(c.raw(1, True, 10.01), ('meu', 1))
+        c.gancho(2, 4, 10.2)
+        self.assertEqual(c.vencidos(10.4), [('meu', 2)])
+
+    def test_avisos_do_clique_fora_de_ordem(self):
+        c = Cliques()
+        self.assertEqual(c.raw(1, True, 10), ('meu', 1))
+        c.gancho(1, 2, 10.01)
+        self.assertEqual(c.vencidos(11), [])
+
+    def test_mouse_do_pc_recebe_o_clique_de_volta(self):
+        c = Cliques()
+        c.gancho(1, 2, 10)
+        self.assertEqual(c.raw(1, False, 10.01), ('devolver', 2))
+        c.gancho(2, 4, 10.1)
+        self.assertEqual(c.vencidos(10.3), [('devolver', 4)])
 
 
 class TestTeclado(unittest.TestCase):
