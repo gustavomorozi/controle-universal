@@ -1,0 +1,43 @@
+{
+  "home_assistant": { "endereco": "homeassistant.local", "porta": 8123, "https": false },
+  "seletor": "input_select.controle_universal",
+  "este_pc": "Computador",
+  "controle": {
+    "ids": ["VID&01620A_PID&0407"],
+    "botoes": { "0x223": "inicio", "0x224": "voltar", "0x221": "microfone", "0xE9": "volume_mais", "0xEA": "volume_menos", "0xE2": "mudo", "0x40": "menu" }
+  },
+  "aparelhos": [
+    {
+      "opcao": "Android TV",
+      "letras": true,
+      "mouse": true,
+      "modelo": { "acao": "remote.send_command", "alvo": "remote.android_tv", "dados": { "command": "{botao}", "delay_secs": 0 } },
+      "energia": "POWER",
+      "botoes": {
+        "cima": "DPAD_UP", "baixo": "DPAD_DOWN", "esquerda": "DPAD_LEFT", "direita": "DPAD_RIGHT", "ok": "DPAD_CENTER",
+        "voltar": "BACK", "inicio": "HOME", "menu": "MENU", "volume_mais": "VOLUME_UP", "volume_menos": "VOLUME_DOWN", "mudo": "VOLUME_MUTE"
+      }
+    },
+    {
+      "opcao": "TV",
+      "modelo": { "acao": "remote.send_command", "alvo": "remote.broadlink", "dados": { "device": "tv", "command": "{botao}", "delay_secs": 0 } },
+      "energia": "energia",
+      "segurar": { "cima": 0.7, "baixo": 0.7 },
+      "botoes": {
+        "cima": "canal_mais", "baixo": "canal_menos", "volume_mais": "volume_mais", "volume_menos": "volume_menos", "mudo": "mudo", "inicio": "entrada"
+      }
+    },
+    {
+      "opcao": "Ar-condicionado",
+      "clima": "climate.ar_condicionado",
+      "modelo": { "acao": "script.ar_botao", "dados": { "botao": "{botao}" } },
+      "energia": "ligar",
+      "segurar": { "cima": 0.6, "baixo": 0.6, "volume_mais": 0.6, "volume_menos": 0.6 },
+      "botoes": {
+        "cima": "temp_mais", "baixo": "temp_menos", "volume_mais": "temp_mais", "volume_menos": "temp_menos", "inicio": "modo"
+      }
+    }
+  ],
+  "mouse_tv": null,
+  "botao_microfone": null
+}

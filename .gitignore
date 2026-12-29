@@ -1,0 +1,7 @@
+# nunca publicar: o acesso à sua casa e o que é só dela
+token.txt
+config.json
+*.log
+falas/
+adb/
+__pycache__/

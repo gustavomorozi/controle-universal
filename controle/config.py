@@ -1,0 +1,91 @@
+"""Lê o config.json e transforma cada botão em uma chamada de serviço do Home Assistant."""
+import json
+import os
+import re
+import unicodedata
+from pathlib import Path
+
+BOTOES = ('cima', 'baixo', 'esquerda', 'direita', 'ok', 'voltar', 'inicio', 'menu', 'volume_mais', 'volume_menos', 'mudo')
+REPETEM = ('cima', 'baixo', 'esquerda', 'direita', 'volume_mais', 'volume_menos')
+
+
+def apelido(texto):
+    """Nome de arquivo a partir da opção: 'Ar-condicionado (IR)' -> 'ar_condicionado_ir'."""
+    limpo = unicodedata.normalize('NFKD', texto).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', '_', limpo).strip('_')
+
+
+def _troca(valor, texto):
+    if isinstance(valor, str):
+        return texto if valor == '{botao}' else valor.replace('{botao}', texto)
+    if isinstance(valor, list):
+        return [_troca(v, texto) for v in valor]
+    if isinstance(valor, dict):
+        return {k: _troca(v, texto) for k, v in valor.items()}
+    return valor
+
+
+class Aparelho:
+    def __init__(self, d):
+        self.opcao = d['opcao']
+        self.fala = d.get('fala', self.opcao)
+        self.modelo = d.get('modelo')
+        self.letras = bool(d.get('letras'))
+        self.mouse = bool(d.get('mouse'))
+        self.clima = d.get('clima')
+        self.acordar = d.get('acordar')
+        # segundos entre repetições ao segurar; false = não repete
+        self.segurar = d.get('segurar', {})
+        errados = [b for b in (*d.get('botoes', {}), *self.segurar) if b not in BOTOES]
+        if errados:
+            raise ValueError(f'{self.opcao}: botão desconhecido {errados}. Use: {", ".join(BOTOES)}')
+        self.botoes = {b: self.chamada(c) for b, c in d.get('botoes', {}).items()}
+        self.energia = self.chamada(d['energia']) if d.get('energia') else None
+
+    def chamada(self, c):
+        """Texto usa o "modelo" do aparelho; objeto é a chamada completa."""
+        if isinstance(c, str):
+            if not self.modelo:
+                raise ValueError(f'{self.opcao}: "{c}" precisa de um "modelo"')
+            c = _troca(self.modelo, c)
+        dominio, servico = c['acao'].split('.', 1)
+        return {'domain': dominio, 'service': servico, 'service_data': c.get('dados', {}),
+                **({'target': {'entity_id': c['alvo']}} if c.get('alvo') else {})}
+
+    def repete(self, botao, passou):
+        ritmo = self.segurar.get(botao, 0)
+        return botao in REPETEM and ritmo is not False and passou >= ritmo
+
+
+class Config:
+    def __init__(self, d):
+        ha = d['home_assistant']
+        self.endereco, self.https = ha['endereco'], bool(ha.get('https'))
+        self.porta = int(ha.get('porta', 443 if self.https else 8123))
+        self.seletor, self.este_pc = d['seletor'], d['este_pc']
+        self.fala_pc = d.get('fala_pc', self.este_pc)
+        self.ids = [i.upper() for i in d['controle']['ids']]
+        self.midia = {int(k, 16): v for k, v in d['controle']['botoes'].items()}
+        self.aparelhos = {a.opcao: a for a in map(Aparelho, d['aparelhos'])}
+        self.ordem = [self.este_pc, *self.aparelhos]
+        if len(set(self.ordem)) != len(d['aparelhos']) + 1:
+            raise ValueError('há duas opções com o mesmo nome')
+        self.mouse_tv = d.get('mouse_tv')
+        self.microfone_url = (d.get('botao_microfone') or {}).get('url')
+
+    def proximo(self, atual):
+        return self.ordem[(self.ordem.index(atual) + 1) % len(self.ordem)] if atual in self.ordem else self.este_pc
+
+
+def carregar(pasta):
+    return Config(json.loads((Path(pasta) / 'config.json').read_text(encoding='utf-8-sig')))
+
+
+def token(pasta):
+    """Variável HA_TOKEN ou arquivo token.txt ao lado do programa (que o git ignora)."""
+    if os.environ.get('HA_TOKEN'):
+        return os.environ['HA_TOKEN'].strip()
+    arquivo = Path(pasta) / 'token.txt'
+    if arquivo.exists():
+        return arquivo.read_text(encoding='utf-8-sig').strip()
+    raise SystemExit('falta o token do Home Assistant: crie o arquivo token.txt')

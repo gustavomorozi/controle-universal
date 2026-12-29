@@ -1,0 +1,45 @@
+# Copie para config/packages/ do Home Assistant. Em configuration.yaml:
+#   homeassistant:
+#     packages: !include_dir_named packages
+# As opções precisam ser iguais às do config.json: "este_pc" e a "opcao" de cada aparelho.
+input_select:
+  controle_universal:
+    name: Controle universal
+    icon: mdi:remote
+    options:
+      - Computador
+      - Android TV
+      - TV
+      - Ar-condicionado
+
+script:
+  # Só para quem tem o ar como entidade climate. Troque climate.ar_condicionado pela sua.
+  ar_botao:
+    alias: "Ar: botão do controle"
+    mode: queued
+    fields:
+      botao:
+        description: ligar, temp_mais, temp_menos ou modo
+        required: true
+    variables:
+      ar: climate.ar_condicionado
+      graus: "{{ state_attr(ar, 'temperature') | int(23) }}"
+      modos: "{{ state_attr(ar, 'hvac_modes') | default([], true) | reject('eq', 'off') | list }}"
+    sequence:
+      - choose:
+          - conditions: "{{ botao == 'ligar' }}"
+            sequence:
+              - action: "climate.turn_{{ 'on' if is_state(ar, 'off') else 'off' }}"
+                target: { entity_id: "{{ ar }}" }
+          - conditions: "{{ botao in ['temp_mais', 'temp_menos'] and not is_state(ar, 'off') }}"
+            sequence:
+              - action: climate.set_temperature
+                target: { entity_id: "{{ ar }}" }
+                data:
+                  temperature: "{{ [16, [30, graus + (1 if botao == 'temp_mais' else -1)] | min] | max }}"
+          - conditions: "{{ botao == 'modo' and not is_state(ar, 'off') and modos | length > 0 }}"
+            sequence:
+              - action: climate.set_hvac_mode
+                target: { entity_id: "{{ ar }}" }
+                data:
+                  hvac_mode: "{{ modos[(modos.index(states(ar)) + 1) % (modos | length)] if states(ar) in modos else modos[0] }}"
