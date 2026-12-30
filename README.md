@@ -85,6 +85,7 @@ O arquivo `controle.log` mostra cada botão reconhecido e cada erro. Ele não gu
 
 ## Limites
 
+- A voz e os botões direto pela rede são recentes e foram usados em uma casa só. Se algo falhar no seu, abra uma issue com o trecho do `controle.log`.
 - As setas e o Enter do teclado **do computador** também vão para o aparelho enquanto ele estiver escolhido, menos logo depois de você digitar. O Windows não diz de qual teclado veio uma tecla bloqueada.
 - A primeira letra digitada no teclado do controle também aparece no computador.
 - Pelo adaptador USB, só o próprio controle abre o microfone. Pelo Bluetooth, o PC também consegue.
