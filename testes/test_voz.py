@@ -1,0 +1,248 @@
+"""Voz, teclas pela rede e volume. Nada toca, grava ou sai deste PC."""
+import array
+import asyncio
+import math
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ))
+sys.path.insert(0, str(RAIZ / 'testes'))
+from controle import mic_bluetooth, teclas_adb, voz  # noqa: E402
+from controle.logica import Volume  # noqa: E402
+from controle.rede import Rede  # noqa: E402
+from test_controle import exemplo  # noqa: E402
+
+voz.diz = teclas_adb.log = lambda *a: None
+
+
+def tom(segundos, altura):
+    return array.array('h', [int(altura * math.sin(i * .2)) for i in range(int(16000 * segundos))])
+
+
+FALA = tom(.5, 30) + tom(1, 3000) + tom(1.4, 30)
+
+
+class TestVolume(unittest.TestCase):
+    def test_barra_o_do_controle_e_deixa_o_do_pc(self):
+        v = Volume()
+        self.assertIsNone(v.apertou('volume_mais', 1))
+        self.assertTrue(v.gancho(0xAF, True, 0, 1.01))
+        v.soltou(5)
+        self.assertTrue(v.gancho(0xAF, False, 0, 5.1))
+        self.assertFalse(v.gancho(0xAF, True, 0, 7))
+
+    def test_desfaz_a_que_passou_antes(self):
+        v = Volume()
+        self.assertFalse(v.gancho(0xAE, True, 0, 1))
+        self.assertEqual(v.apertou('volume_menos', 1.05), 0xAF)
+        self.assertFalse(v.gancho(0xAF, True, Volume.MARCA, 1.06))
+        self.assertIsNone(v.apertou('volume_menos', 1.07))
+
+
+class TestConfigNova(unittest.TestCase):
+    def test_ordem(self):
+        o = ['TV', 'Android TV', 'Ar-condicionado', 'Computador']
+        self.assertEqual(exemplo(ordem=o).proximo('Computador'), 'TV')
+        with self.assertRaisesRegex(ValueError, 'ordem'):
+            exemplo(ordem=o[:3])
+
+    def test_voz_sem_endereco(self):
+        with self.assertRaisesRegex(ValueError, 'android_tv'):
+            exemplo(aparelhos=[{'opcao': 'X', 'voz': True}])
+
+
+class TestTeclasADB(unittest.TestCase):
+    def test_aperta_e_solta(self):
+        t = teclas_adb.TeclasADB('adb', 'aparelho', 'Projetor')
+        self.assertFalse(t.tecla('ok'))  # ainda não ligou: vai pelo Home Assistant
+        t.p, t.pronto = mock.Mock(**{'poll.return_value': None}), True
+        self.assertTrue(t.tecla('voltar'))
+        mandou = b''.join(c.args[0] for c in t.p.stdin.write.call_args_list).decode()
+        self.assertIn('"report": [36, 2]', mandou)
+        self.assertIn('"report": [0, 0]', mandou)
+        self.assertFalse(t.tecla('energia'))
+        t.p.stdin.write.side_effect = OSError
+        self.assertFalse(t.tecla('ok'))
+        self.assertFalse(t.pronto)
+
+    def test_espera_o_aparelho_criar_o_controle(self):
+        t, vezes = teclas_adb.TeclasADB('adb', 'aparelho', 'Projetor'), []
+
+        def adb(*args):
+            if 'get-state' in args:
+                return 'device\n'
+            if 'shell' in args:
+                vezes.append(1)
+                return teclas_adb.NOME if len(vezes) == 3 else 'outro'
+            return ''
+        t._adb = adb
+        with mock.patch.object(teclas_adb.subprocess, 'Popen', return_value=mock.Mock(**{'poll.return_value': None})), \
+                mock.patch.object(teclas_adb.time, 'sleep'):
+            t._abrir()
+        self.assertTrue(t.pronto)
+        self.assertEqual(len(vezes), 3)
+
+    def test_o_que_foi_pela_rede_nao_vai_ao_home_assistant(self):
+        foi = []
+        r = Rede(exemplo(), 't', None, None, lambda c, n: foi.append(n) or n == 'ok')
+        r.s, comandos = object(), []
+        r._comando = lambda **k: comandos.append(k) or len(comandos)
+        r.enviar({'service': 'a'}, 'ok', False)
+        r.enviar({'service': 'b'}, 'mudo', False)
+        for _ in range(200):
+            if comandos:
+                break
+            voz.threading.Event().wait(.01)
+        self.assertEqual((foi, [c['service'] for c in comandos]), (['ok', 'mudo'], ['b']))
+
+
+class TestMicrofoneBluetooth(unittest.TestCase):
+    def codificar(self, som):
+        valor, passo, meios = 0, 0, []
+        for s in som:
+            p, d = mic_bluetooth.PASSOS[passo], s - valor
+            n, d = (8, -d) if d < 0 else (0, d)
+            soma = p >> 3
+            for bit, parte in ((4, p), (2, p >> 1), (1, p >> 2)):
+                if d >= parte:
+                    n, d, soma = n | bit, d - parte, soma + parte
+            valor = max(-32768, min(32767, valor - soma if n & 8 else valor + soma))
+            passo = max(0, min(88, passo + mic_bluetooth.MUDA[n & 7]))
+            meios.append(n)
+        return bytes([0, 1, 0, 0, 0, 0]) + bytes(meios[i] << 4 | meios[i + 1] for i in range(0, len(meios), 2))
+
+    def test_ida_e_volta(self):
+        som = tom(.1, 3000)
+        volta = mic_bluetooth.decodificar(self.codificar(som))
+        self.assertEqual(len(volta), len(som))
+        self.assertLess(max(abs(a - b) for a, b in zip(som[200:], volta[200:])), 900)
+
+
+class FalsoBluetooth:
+    def __init__(self, sons=()):
+        self.sons, self.passos = list(sons), []
+
+    def abrir(self, dar):
+        self.passos.append('abre')
+        if self.sons:
+            som = self.sons.pop(0)
+            for i in range(0, len(som), 256):
+                dar(som[i:i + 256])
+
+    def fechar(self):
+        self.passos.append('fecha')
+
+
+class FalsoAssistente(voz.Assistente):
+    def __init__(self, respostas=(), ok=True):
+        super().__init__('')
+        self.respostas, self.ok, self.n, self.passos = list(respostas), ok, 0, []
+
+    async def chamar(self, com_som):
+        self.passos.append('chama com som' if com_som else 'chama')
+        return {'ok': self.ok}
+
+    async def entregar(self, som):
+        self.passos.append('fala' if som else 'vazio')
+        return {'ok': True, 'resposta': self.n}
+
+    def _pergunta(self, visto):
+        if self.respostas:
+            self.n += 1
+            return {'resposta': self.n, 'segundos': self.respostas.pop(0)}
+        voz.threading.Event().wait(.3)
+        return {'resposta': visto, 'segundos': 0}
+
+
+def placa_de_som(sons, padrao=1):
+    """Um sounddevice de mentira: aparelho 1 é o microfone do PC e o 2 é o adaptador."""
+    abertos = []
+
+    class Fluxo:
+        def __init__(self, device, callback, **_):
+            self.device, self.callback = device, callback
+            abertos.append(device)
+
+        def start(self):
+            som = sons.get(self.device, array.array('h'))
+            for i in range(0, len(som), 1024):
+                self.callback(som[i:i + 1024].tobytes(), 0, 0, 0)
+
+        def abort(self):
+            abertos.remove(self.device)
+
+        def close(self):
+            pass
+    nomes = [{'name': n, 'max_input_channels': 1, 'hostapi': 0} for n in ('Mapeador', 'Do PC', 'Microfone (Mic Device)')]
+    sd = types.SimpleNamespace(RawInputStream=Fluxo, _terminate=lambda: 0, _initialize=lambda: 0, query_devices=lambda: nomes,
+                               default=types.SimpleNamespace(device=[padrao, 0]))
+    return mock.patch.dict(sys.modules, sounddevice=sd), abertos
+
+
+class TestAssistente(unittest.TestCase):
+    def conversa(self, assistente, bluetooth, sons=None, apertou=False):
+        troca, abertos = placa_de_som(sons or {})
+        with troca:
+            asyncio.run(voz.falar_com_assistente(assistente, voz.Captura(bluetooth, 'Mic Device', False), lambda: apertou))
+        self.assertEqual(abertos, [])  # nenhum microfone esquecido aberto
+        self.assertEqual(bluetooth.passos[-1], 'fecha')
+        return assistente.passos
+
+    def test_fala_unica(self):
+        self.assertEqual(self.conversa(FalsoAssistente([0]), FalsoBluetooth([FALA])), ['chama com som', 'fala'])
+
+    def test_pergunta_continua_pelo_controle(self):
+        b = FalsoBluetooth([FALA, FALA])
+        self.assertEqual(self.conversa(FalsoAssistente([20, 0]), b), ['chama com som', 'fala'] * 2)
+        self.assertEqual(b.passos[:3], ['abre', 'fecha', 'abre'])
+
+    def test_adaptador_que_fechou_o_microfone(self):
+        self.assertEqual(self.conversa(FalsoAssistente([20]), FalsoBluetooth(), {2: FALA}), ['chama com som', 'fala'])
+
+    def test_controle_mudo(self):
+        self.assertEqual(self.conversa(FalsoAssistente(), FalsoBluetooth(), {2: tom(1, 0), 1: FALA}), ['chama'])
+
+    def test_ninguem_falou(self):
+        self.assertEqual(self.conversa(FalsoAssistente(), FalsoBluetooth([tom(9, 30)])), ['chama com som', 'vazio'])
+
+    def test_escuta_desligada_e_novo_aperto(self):
+        self.assertEqual(self.conversa(FalsoAssistente(ok=False), FalsoBluetooth([FALA])), ['chama com som'])
+        self.assertEqual(self.conversa(FalsoAssistente(), FalsoBluetooth([FALA]), apertou=True), ['chama com som', 'fala'])
+
+
+class FalsaTV:
+    def __init__(self):
+        self.som = b''
+
+    async def start_voice(self, _):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        pass
+
+    def send_chunk(self, dados):
+        self.som += dados
+
+
+class TestTV(unittest.TestCase):
+    def test_a_frase_vai_inteira_de_qualquer_microfone(self):
+        for nome, sons, bt, padrao in (('adaptador', {2: FALA}, [], 1), ('reserva', {1: FALA}, [], 1), ('Bluetooth', {}, [FALA], 1),
+                                       ('adaptador virou o padrão', {1: FALA}, [], 2)):
+            with self.subTest(nome):
+                tv, (troca, abertos) = FalsaTV(), placa_de_som(sons, padrao)
+                with troca:
+                    asyncio.run(voz.falar_na_tv(tv, voz.Captura(FalsoBluetooth(bt), 'Mic Device', True)))
+                self.assertGreater(len(tv.som), 30000)
+                self.assertEqual(len(tv.som) % voz.PEDACO, 0)
+                self.assertEqual(abertos, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -3,11 +3,12 @@
 Um controle Bluetooth comum, de TV box, comandando **tudo**: o computador, a Android TV, a TV antiga e o ar-condicionado.
 
 ```
-controle ──Bluetooth──> PC com Windows ──rede──> Home Assistant ──rede──────────> Android TV
-                                                       └──Broadlink (infravermelho)──> TV, projetor, ar
+controle ──Bluetooth ou adaptador USB──> PC com Windows ──rede──> Home Assistant ──rede──────────> Android TV
+                                              │                          └──Broadlink (infravermelho)──> TV, ar
+                                              └──rede, direto (opcional)──> projetor ou TV box com Android
 ```
 
-O controle continua pareado só com o PC. Um programa pequeno em Python (sem nada para instalar além do Python) percebe qual botão foi apertado e pede ao Home Assistant para mandar o comando ao aparelho escolhido.
+O controle continua pareado só com o PC. Um programa pequeno em Python (sem nada para instalar além do Python, a não ser que você queira a voz) percebe qual botão foi apertado e pede ao Home Assistant para mandar o comando ao aparelho escolhido.
 
 **Quer entender como funciona, ou montar o seu com outro controle?** Leia o [passo a passo](docs/como-foi-feito.md).
 
@@ -21,20 +22,20 @@ O controle continua pareado só com o PC. Um programa pequeno em Python (sem nad
 | OK rápido | OK |
 | OK segurado por 1 segundo | Liga ou desliga o aparelho |
 | Mouse e teclado do controle | Funcionam na Android TV |
-| Microfone | Chama um endereço seu, por exemplo um assistente de voz (opcional) |
+| Microfone | Fala com a busca do Google na Android TV, ou com um assistente no PC, pelo microfone do próprio controle (opcional) |
 
 Com o computador escolhido, ou com o Home Assistant fora do ar, o controle mexe no próprio computador, como sempre.
 
 ## O que você precisa
 
-- PC com Windows 10 ou 11, Bluetooth e [Python](https://www.python.org/downloads/) 3.10 ou mais novo.
+- PC com Windows 10 ou 11, Bluetooth (ou o adaptador USB do controle) e [Python](https://www.python.org/downloads/) 3.10 ou mais novo.
 - [Home Assistant](https://www.home-assistant.io/).
-- Um controle Bluetooth. Este foi feito com o **Lelong LE-7678**; outros precisam de um ajuste simples (passo 3).
+- Um controle Bluetooth. Este foi feito com o **Lelong LE-7678**, pelo Bluetooth e pelo adaptador USB dele; outros precisam de um ajuste simples (passo 3).
 - Para aparelhos de infravermelho: um emissor que o Home Assistant conheça, como o **Broadlink RM4**.
 
 ## Instalar
 
-**1. No Home Assistant**, copie [controle_universal.yaml](home-assistant/controle_universal.yaml) para a pasta `packages`, deixe só os seus aparelhos e reinicie. Coloque o `input_select.controle_universal` numa tela, para também trocar pelo celular.
+**1. No Home Assistant**, copie [controle_universal.yaml](home-assistant/controle_universal.yaml) para a pasta `packages`, deixe só os seus aparelhos e reinicie. Coloque o `input_select.controle_universal` numa tela, para também trocar pelo celular. Há também um [cartão pronto](docs/configurar.md#cartão-para-a-tela-do-home-assistant), com os botões de cada aparelho.
 
 **2. No PC**, baixe este projeto, pareie o controle pelo Bluetooth do Windows e crie a sua configuração:
 
@@ -78,12 +79,15 @@ O arquivo `controle.log` mostra cada botão reconhecido e cada erro. Ele não gu
 | Nenhum `botão` aparece no log | O `ids` não é o do seu controle: rode `descobrir.py` |
 | `botão desconhecido 0x...` | Falta esse código em `botoes` |
 | Aparece no log, mas o aparelho não obedece | Teste o mesmo comando no Home Assistant, em Ferramentas de desenvolvedor |
+| O adaptador USB parou, mas aparece no Windows | Tire e encaixe de novo. Se vários aparelhos do mesmo hub caírem juntos, tire o hub inteiro por 10 segundos |
+| O PC passou a ouvir pelo microfone errado | O adaptador USB virou o microfone padrão: troque de volta nas configurações de som |
 | Funciona, mas com atraso | Veja [Atraso no infravermelho](docs/como-foi-feito.md#8-tirando-o-atraso-do-infravermelho) |
 
 ## Limites
 
 - As setas e o Enter do teclado **do computador** também vão para o aparelho enquanto ele estiver escolhido, menos logo depois de você digitar. O Windows não diz de qual teclado veio uma tecla bloqueada.
 - A primeira letra digitada no teclado do controle também aparece no computador.
+- Pelo adaptador USB, só o próprio controle abre o microfone. Pelo Bluetooth, o PC também consegue.
 - Infravermelho não tem resposta: o programa sabe que enviou, não que o aparelho obedeceu.
 - Não funciona sobre janelas abertas como administrador nem com a tela do PC bloqueada.
 
@@ -93,6 +97,6 @@ O arquivo `controle.log` mostra cada botão reconhecido e cada erro. Ele não gu
 python -m unittest discover testes
 ```
 
-Não precisam do controle, nem de um Home Assistant de verdade.
+Não precisam do controle, de um microfone nem de um Home Assistant de verdade.
 
 Licença: [Apache 2.0](LICENSE).

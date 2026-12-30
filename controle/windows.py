@@ -7,6 +7,7 @@ import ctypes.wintypes as W
 import struct
 import time
 
+from .logica import Volume
 from .registro import log
 
 LR = C.c_ssize_t
@@ -53,6 +54,7 @@ def bibliotecas():
     u.CreateWindowExW.restype = W.HWND
     u.SetWindowsHookExW.argtypes, u.SetWindowsHookExW.restype = [C.c_int, HOOKPROC, W.HINSTANCE, W.DWORD], W.HHOOK
     u.CallNextHookEx.argtypes, u.CallNextHookEx.restype = [W.HHOOK, C.c_int, W.WPARAM, W.LPARAM], LR
+    u.keybd_event.argtypes, u.keybd_event.restype = [C.c_ubyte, C.c_ubyte, W.DWORD, C.c_size_t], None
     u.UnhookWindowsHookEx.argtypes = [W.HHOOK]
     u.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
     u.SetTimer.argtypes = [W.HWND, C.c_size_t, W.UINT, W.LPVOID]
@@ -97,7 +99,7 @@ class Entrada:
         if C.get_last_error() == 183:
             raise SystemExit('já está rodando')
         self.nomes, self.ganchos, self.novos, self.cliques = {}, [], set(), maestro.cliques
-        self.mexeu = -9.0
+        self.mexeu, self.volume = -9.0, Volume()
         # o Windows guarda só o endereço destas funções: precisam continuar vivas
         self._proc, self._gt, self._gm = WNDPROC(self._janela), HOOKPROC(self._gancho_tecla), HOOKPROC(self._gancho_mouse)
         self.inst = self.k.GetModuleHandleW(None)
@@ -152,6 +154,8 @@ class Entrada:
             a = self.maestro.aparelho
             if n == 0 and a:
                 e = C.cast(l, C.POINTER(KBDLL)).contents
+                if e.flags & 0x10 and self.volume.gancho(e.vk, w in (0x100, 0x104), e.extra, time.monotonic()):
+                    return 1
                 self.teclado.letra = self.maestro.letra if a.letras else None
                 if self.teclado.tecla(e.vk, w in (0x100, 0x104), bool(e.flags & 0x10), time.monotonic()):
                     return 1
@@ -197,6 +201,15 @@ class Entrada:
         elif valor in (1, 2, 4):
             self.maestro.agir({1: 'ok', 2: 'ok_solto', 4: 'voltar'}[valor], False, 'clique', agora)
 
+    def _volume_do_pc(self, nome, codigo, agora):
+        if not codigo:
+            self.volume.soltou(agora)
+        elif nome and self.maestro.aparelho:
+            vk = self.volume.apertou(nome, agora)
+            if vk:
+                self.u.keybd_event(vk, 0, 0, Volume.MARCA)
+                self.u.keybd_event(vk, 0, 2, Volume.MARCA)
+
     def _janela(self, h, m, w, l):
         try:
             agora = time.monotonic()
@@ -210,6 +223,7 @@ class Entrada:
                 elif meu:
                     codigo = codigo_midia(corpo)
                     nome = self.cfg.midia.get(codigo)
+                    self._volume_do_pc(nome, codigo, agora)
                     if nome:
                         self.maestro.segurar.apertou(nome, agora)
                         self.maestro.agir(nome, False, 'midia', agora)

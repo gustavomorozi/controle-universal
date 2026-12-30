@@ -10,6 +10,8 @@ from .logica import Maestro, Teclado
 from .mouse_tv import MouseTV
 from .rede import Rede
 from .registro import PASTA, log
+from .teclas_adb import TeclasADB
+from .voz_ligacao import Voz
 from .windows import Entrada
 
 
@@ -26,7 +28,16 @@ def principal():
     fala = Fala(PASTA / 'falas')
     mouse = MouseTV(cfg.mouse_tv['adb'], cfg.mouse_tv['endereco']) if cfg.mouse_tv else None
 
+    voz = Voz() if cfg.voz else None
+    teclas = {a.opcao: TeclasADB(a.teclas_adb['adb'], a.teclas_adb['endereco'], a.opcao) for a in cfg.aparelhos.values() if a.teclas_adb}
+
     def microfone():
+        """A voz vai para o aparelho que aceita; nos outros, chama o assistente."""
+        a = maestro.aparelho
+        if voz and a and a.voz and voz.falar('tv'):
+            return
+        if voz and cfg.microfone_com_som and voz.falar('assistente'):
+            return
         if cfg.microfone_url:
             threading.Thread(target=chamar, args=(cfg.microfone_url,), daemon=True).start()
 
@@ -34,14 +45,25 @@ def principal():
     teclado = Teclado(maestro.agir)
     entrada = Entrada(cfg, maestro, teclado, mouse)
 
+    def pela_rede(chamada, nome):
+        a = maestro.aparelho
+        t = teclas.get(maestro.opcao)
+        return bool(t and a and a.botoes.get(nome) is chamada and t.tecla(nome))
+
     def escolheu(opcao):
         if opcao != maestro.opcao:
             maestro.opcao = opcao
             log('aparelho:', opcao or 'sem Home Assistant')
             entrada.escolha_mudou()
+            for nome, t in teclas.items():
+                t.escolher(nome == opcao)
 
-    rede = Rede(cfg, token(PASTA), escolheu, lambda *a: maestro.clima_novo(*a, time.monotonic()))
+    rede = Rede(cfg, token(PASTA), escolheu, lambda *a: maestro.clima_novo(*a, time.monotonic()), pela_rede)
     fala.start()
+    for t in teclas.values():
+        t.start()
+    if voz:
+        voz.preparar()
     if mouse:
         mouse.start()
     rede.start()

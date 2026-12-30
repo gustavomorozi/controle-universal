@@ -34,6 +34,8 @@ class Aparelho:
         self.mouse = bool(d.get('mouse'))
         self.clima = d.get('clima')
         self.acordar = d.get('acordar')
+        self.voz = bool(d.get('voz'))
+        self.teclas_adb = d.get('teclas_adb')
         # segundos entre repetições ao segurar; false = não repete
         self.segurar = d.get('segurar', {})
         errados = [b for b in (*d.get('botoes', {}), *self.segurar) if b not in BOTOES]
@@ -67,11 +69,18 @@ class Config:
         self.ids = [i.upper() for i in d['controle']['ids']]
         self.midia = {int(k, 16): v for k, v in d['controle']['botoes'].items()}
         self.aparelhos = {a.opcao: a for a in map(Aparelho, d['aparelhos'])}
-        self.ordem = [self.este_pc, *self.aparelhos]
-        if len(set(self.ordem)) != len(d['aparelhos']) + 1:
+        todos = [self.este_pc, *self.aparelhos]
+        if len(set(todos)) != len(d['aparelhos']) + 1:
             raise ValueError('há duas opções com o mesmo nome')
+        self.ordem = d.get('ordem') or todos
+        if sorted(self.ordem) != sorted(todos):
+            raise ValueError(f'"ordem" precisa ter cada opção uma vez: {", ".join(todos)}')
         self.mouse_tv = d.get('mouse_tv')
-        self.microfone_url = (d.get('botao_microfone') or {}).get('url')
+        microfone = d.get('botao_microfone') or {}
+        self.microfone_url, self.microfone_com_som = microfone.get('url'), bool(microfone.get('som'))
+        self.voz = d.get('voz') or {}
+        if any(a.voz for a in self.aparelhos.values()) and not self.voz.get('android_tv'):
+            raise ValueError('um aparelho usa "voz", mas falta o endereço em "voz": {"android_tv": ...}')
 
     def proximo(self, atual):
         return self.ordem[(self.ordem.index(atual) + 1) % len(self.ordem)] if atual in self.ordem else self.este_pc

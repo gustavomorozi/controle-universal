@@ -3,8 +3,8 @@
   "seletor": "input_select.controle_universal",
   "este_pc": "Computador",
   "controle": {
-    "ids": ["VID&01620A_PID&0407"],
-    "botoes": { "0x223": "inicio", "0x224": "voltar", "0x221": "microfone", "0xE9": "volume_mais", "0xEA": "volume_menos", "0xE2": "mudo", "0x40": "menu" }
+    "ids": ["VID&01620A_PID&0407", "VID_1915&PID_1025"],
+    "botoes": { "0x223": "inicio", "0x224": "voltar", "0x221": "microfone", "0xCF": "microfone", "0xE9": "volume_mais", "0xEA": "volume_menos", "0xE2": "mudo", "0x40": "menu" }
   },
   "aparelhos": [
     {
@@ -39,5 +39,6 @@
     }
   ],
   "mouse_tv": null,
+  "voz": null,
   "botao_microfone": null
 }

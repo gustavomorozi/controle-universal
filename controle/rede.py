@@ -13,8 +13,9 @@ from .registro import log
 
 
 class Rede(threading.Thread):
-    def __init__(self, cfg, token, ao_escolher, ao_clima):
+    def __init__(self, cfg, token, ao_escolher, ao_clima, atalho=lambda chamada, nome: False):
         super().__init__(daemon=True)
+        self.atalho = atalho  # True se o comando já foi por um caminho mais curto
         self.cfg, self.token, self.ao_escolher, self.ao_clima = cfg, token, ao_escolher, ao_clima
         self.climas = {a.clima: {} for a in cfg.aparelhos.values() if a.clima}
         self.voo, self.id, self.trava, self.s = {}, 0, threading.Lock(), None
@@ -30,6 +31,8 @@ class Rede(threading.Thread):
             chamada, nome, repetido = self.fila.get()
             if not self.s or (repetido and self._ocupado()):
                 continue  # segurando: só manda o próximo quando o anterior terminar, para parar assim que soltar
+            if self.atalho(chamada, nome):
+                continue
             try:
                 self.voo[self._comando(type='call_service', **chamada)] = (time.monotonic(), nome)
             except OSError as e:

@@ -25,7 +25,7 @@ Um controle Bluetooth se apresenta como três aparelhos: um teclado, um mouse e 
 | Setas e OK | Teclas comuns (setas e Enter) |
 | Casinha | Mídia `0x223` |
 | Voltar | Mídia `0x224` |
-| Microfone | Mídia `0x221` |
+| Microfone | Mídia `0x221` pelo Bluetooth, `0xCF` pelo adaptador USB |
 | Volume + e − | Mídia `0xE9` e `0xEA` |
 | Mouse ligado | Movimento, e o OK vira clique esquerdo |
 | **Liga/desliga** | **Nada.** Ele não envia nada pelo Bluetooth |
@@ -45,6 +45,8 @@ O programa usa os dois:
 - **Letras** só vão para a TV depois que o Raw Input confirma que a primeira veio do controle.
 - **Cliques** são segurados por até 0,12 segundo, até se saber de qual mouse vieram. Se não for do controle, são devolvidos.
 - **Botões de mídia** são lidos direto do controle, porque o Windows nem sempre os entrega como tecla.
+
+**O volume deu um trabalho à parte.** Além do aviso do controle, o Windows cria uma tecla de volume "injetada", sem dizer de quem veio. O ar mudava de temperatura e o som do PC mudava junto. O programa barra essa tecla quando o controle acabou de apertar e, se ela passou antes do aviso, desfaz com a tecla contrária.
 
 Com o PC escolhido, os ganchos são retirados. Se o programa falhar ou a rede cair, o teclado não fica preso.
 
@@ -85,7 +87,29 @@ O Android tem um comando de testes, o `hid`, que cria um teclado ou mouse virtua
 
 Com o ponteiro ligado, o OK do controle já chega ao PC como clique, então é clique na TV também. Com ele desligado, chega como Enter e é o OK da TV.
 
-## 10. Testar sem irritar ninguém
+## 10. Botões do projetor pela rede
+
+O mesmo `hid` cria um controle remoto virtual em um projetor com Android. No nosso, cada toque levou cerca de 11 milésimos de segundo, contra 17 do Broadlink. A diferença não se sente; a vantagem é não depender do infravermelho.
+
+Duas lições:
+
+- **A ligação fica aberta.** O caminho simples, `adb shell input keyevent`, levou de 270 a 350 milésimos por toque.
+- **O controle virtual demora uns 2 segundos para aparecer.** Tocar antes disso perde o comando sem nenhum erro. Por isso o programa confere se ele existe e, até lá, usa o infravermelho.
+
+## 11. A voz do controle
+
+O microfone chega de dois jeitos:
+
+- **Pelo adaptador USB**, é um microfone comum do Windows. Só que ele fica em silêncio perfeito até alguém apertar o botão no controle: o PC não consegue abri-lo.
+- **Pelo Bluetooth**, o Windows não mostra microfone nenhum. O som vem por um serviço próprio dos controles de Android TV (`AB5E0001`), em pacotes comprimidos em IMA ADPCM. O [mic_bluetooth.cs](../ferramentas/mic_bluetooth.cs) lê esses pacotes, e aqui o PC abre quando quiser.
+
+O programa escuta os dois desde o aperto e fica com o que trouxer som.
+
+**Na Android TV**, a busca abria e não entendia nada. O motivo era mandar o som aos poucos, no ritmo da fala. Mandando a frase inteira de uma vez, depois que a pessoa para de falar, o Google reconheceu.
+
+**Na conversa com um assistente**, se ele pergunta algo, a resposta também vem do controle. Pelo adaptador, isso só funciona se o microfone ainda estiver aberto desde o aperto; senão, o assistente ouve pelo microfone dele.
+
+## 12. Testar sem irritar ninguém
 
 Todas as decisões ficam em [logica.py](../controle/logica.py), que não conhece Windows nem rede. Os testes simulam os toques e o relógio, e há um Home Assistant de mentira para a ligação.
 
@@ -101,4 +125,8 @@ Nos testes de verdade, use um aparelho inofensivo. Nunca o portão.
 | [rede.py](../controle/rede.py) | Conversa com o Home Assistant |
 | [acordado.py](../controle/acordado.py) | Não deixa o emissor infravermelho cochilar |
 | [mouse_tv.py](../controle/mouse_tv.py) | Mouse na Android TV |
+| [teclas_adb.py](../controle/teclas_adb.py) | Botões pela rede em aparelhos com Android |
+| [voz.py](../controle/voz.py) | Manda a fala para a TV ou para o assistente |
+| [mic_bluetooth.py](../controle/mic_bluetooth.py) | Som do microfone pelo Bluetooth |
+| [voz_ligacao.py](../controle/voz_ligacao.py) | Liga o programa principal ao da voz |
 | [fala.py](../controle/fala.py) | Toca as falas |

@@ -78,6 +78,39 @@ class SemRepetido:
         return True
 
 
+class Volume:
+    """O Windows recria o volume do controle como uma tecla "injetada", sem dizer de quem veio, e o PC também obedece.
+    Se o controle acabou de apertar, a tecla é barrada. Se ela passou antes do aviso, é desfeita com a tecla contrária."""
+    VK = {'volume_mais': 0xAF, 'volume_menos': 0xAE, 'mudo': 0xAD}
+    CONTRARIA = {0xAF: 0xAE, 0xAE: 0xAF, 0xAD: 0xAD}
+    MARCA = 0x4355  # vai junto da tecla que desfaz, para ela não ser barrada
+
+    def __init__(self):
+        self.preso, self.visto, self.passou = None, {}, {}
+
+    def gancho(self, vk, desceu, marca, agora):
+        """True se a tecla deve ser barrada."""
+        if vk not in self.CONTRARIA or marca == self.MARCA:
+            return False
+        if self.preso == vk or agora - self.visto.get(vk, -9) < 0.6:
+            return True
+        if desceu:
+            self.passou[vk] = agora
+        return False
+
+    def apertou(self, nome, agora):
+        """A tecla que desfaz a que já passou, ou None."""
+        vk = self.VK.get(nome)
+        if not vk:
+            return None
+        self.preso, self.visto[vk] = vk, agora
+        return self.CONTRARIA[vk] if agora - self.passou.pop(vk, -9) < 0.3 else None
+
+    def soltou(self, agora):
+        if self.preso:
+            self.visto[self.preso], self.preso = agora, None
+
+
 class BotaoOk:
     """Age ao soltar. Segurado por 1 s vira liga/desliga, uma vez só."""
 

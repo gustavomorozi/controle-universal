@@ -4,4 +4,8 @@ config.json
 *.log
 falas/
 adb/
+.venv-voz/
+tv_cert.pem
+tv_chave.pem
+mic_bluetooth.exe
 __pycache__/
