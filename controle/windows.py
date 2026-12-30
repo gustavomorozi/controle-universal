@@ -7,7 +7,7 @@ import ctypes.wintypes as W
 import struct
 import time
 
-from .logica import Volume
+from .logica import ABRE_PROGRAMA, CASINHA_E_PESQUISA, Volume
 from .registro import log
 
 LR = C.c_ssize_t
@@ -99,7 +99,7 @@ class Entrada:
         self.k.CreateMutexW(None, False, 'ControleUniversalHA')
         if C.get_last_error() == 183:
             raise SystemExit('já está rodando')
-        self.nomes, self.ganchos, self.novos, self.cliques = {}, [], set(), maestro.cliques
+        self.nomes, self.gancho_t, self.gancho_m, self.novos, self.cliques = {}, None, None, set(), maestro.cliques
         self.mexeu, self.volume = -9.0, Volume()
         # o Windows guarda só o endereço destas funções: precisam continuar vivas
         self._proc, self._gt, self._gm = WNDPROC(self._janela), HOOKPROC(self._gancho_tecla), HOOKPROC(self._gancho_mouse)
@@ -128,16 +128,22 @@ class Entrada:
         self.u.RegisterRawInputDevices(C.byref(r), 1, C.sizeof(r))
 
     def _ajustar(self):
-        """Com "este PC" escolhido não há gancho nenhum: o teclado e o mouse do PC ficam intocados."""
+        """Com "este PC" escolhido, o mouse fica sem gancho e o do teclado só barra a casinha e a pesquisa:
+        a troca de aparelho passa pelo PC, e cada toque abriria o navegador."""
         desvia = self.maestro.aparelho is not None
         if self.mouse:
             self.mouse.escolher(bool(desvia and self.maestro.aparelho.mouse))
-        if desvia and not self.ganchos:
-            self.ganchos = [self.u.SetWindowsHookExW(13, self._gt, self.inst, 0), self.u.SetWindowsHookExW(14, self._gm, self.inst, 0)]
+        velho, self.gancho_t = self.gancho_t, None
+        if desvia or not self.cfg.casinha_no_pc:  # refeito a cada troca, caso o Windows o tenha largado
+            self.gancho_t = self.u.SetWindowsHookExW(13, self._gt, self.inst, 0)
+        if velho:
+            self.u.UnhookWindowsHookEx(velho)
+        if desvia and not self.gancho_m:
+            self.gancho_m = self.u.SetWindowsHookExW(14, self._gm, self.inst, 0)
         elif not desvia:
-            for g in self.ganchos:
-                self.u.UnhookWindowsHookEx(g)
-            self.ganchos = []
+            if self.gancho_m:
+                self.u.UnhookWindowsHookEx(self.gancho_m)
+                self.gancho_m = None
             self.teclado.presas.clear()
             for volta in self.cliques.limpar():
                 self._devolver(volta)
@@ -153,8 +159,13 @@ class Entrada:
     def _gancho_tecla(self, n, w, l):
         try:
             a = self.maestro.aparelho
-            if n == 0 and a:
+            if n == 0:
                 e = C.cast(l, C.POINTER(KBDLL)).contents
+                if not a:
+                    barra = e.vk in CASINHA_E_PESQUISA and not self.cfg.casinha_no_pc
+                    return 1 if barra else self.u.CallNextHookEx(None, n, w, l)
+                if e.flags & 0x10 and e.vk in ABRE_PROGRAMA:
+                    return 1
                 if e.flags & 0x10 and self.volume.gancho(e.vk, w in (0x100, 0x104), e.extra, time.monotonic()):
                     return 1
                 self.teclado.letra = self.maestro.letra if a.letras else None

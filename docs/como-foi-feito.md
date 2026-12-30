@@ -48,7 +48,9 @@ O programa usa os dois:
 
 **O volume deu um trabalho à parte.** Além do aviso do controle, o Windows cria uma tecla de volume "injetada", sem dizer de quem veio. O ar mudava de temperatura e o som do PC mudava junto. O programa barra essa tecla quando o controle acabou de apertar e, se ela passou antes do aviso, desfaz com a tecla contrária.
 
-Com o PC escolhido, os ganchos são retirados. Se o programa falhar ou a rede cair, o teclado não fica preso.
+**A casinha abria o navegador.** O Windows também recria a casinha, a pesquisa e o voltar como teclas injetadas, e elas abrem programas no PC. Isso não se desfaz com a tecla contrária, então elas são barradas antes. Barrar só com outro aparelho escolhido não bastou: a troca passa pelo PC, e um toque nessa hora abria uma janela.
+
+Com o PC escolhido, o gancho do mouse é retirado e o do teclado só barra a casinha e a pesquisa. Se o programa fechar, o Windows retira os dois e o teclado não fica preso.
 
 ## 5. Trocar de aparelho sem botão sobrando
 
