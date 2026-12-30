@@ -12,7 +12,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 sys.path.insert(0, str(RAIZ / 'testes'))
 from controle import mic_bluetooth, teclas_adb, voz  # noqa: E402
-from controle.logica import Volume  # noqa: E402
+from controle.digitar import USOS, digitar  # noqa: E402
+from controle.logica import LETRAS, Maestro, Volume  # noqa: E402
+from controle.mouse_tv import MouseTV  # noqa: E402
 from controle.rede import Rede  # noqa: E402
 from test_controle import exemplo  # noqa: E402
 
@@ -53,6 +55,40 @@ class TestConfigNova(unittest.TestCase):
     def test_voz_sem_endereco(self):
         with self.assertRaisesRegex(ValueError, 'android_tv'):
             exemplo(aparelhos=[{'opcao': 'X', 'voz': True}])
+
+
+class TestDigitar(unittest.TestCase):
+    def test_letra_com_shift_e_solta(self):
+        foi = []
+        self.assertTrue(digitar(lambda **k: foi.append((k['id'], k['report'])), 'A', True))
+        self.assertEqual(foi, [(2, [2, 0, 4]), (2, [0, 0, 0])])
+
+    def test_todas_as_letras_tem_tecla(self):
+        self.assertEqual(set(LETRAS.values()) - set(USOS), {'BACK'})  # Esc é o voltar
+
+    def test_mouse_e_botoes_digitam(self):
+        for x in (MouseTV('adb', 'tv'), teclas_adb.TeclasADB('adb', 'tv', 'TV')):
+            self.assertFalse(x.letra('A'))
+            x.p, x.pronto = mock.Mock(**{'poll.return_value': None}), True
+            self.assertTrue(x.letra('A'))
+            self.assertIn(b'"id": 2', x.p.stdin.write.call_args.args[0])
+
+    def test_enter_depois_de_letras_pesquisa(self):
+        foi = []
+        m = Maestro(exemplo(), lambda c, n, r: foi.append(c.get('tecla', n)), lambda *a: None)
+        m.opcao = 'Android TV'
+
+        def ok(t):
+            m.agir('ok', False, 'tecla', t)
+            m.agir('ok_solto', False, 'tecla', t + .05)
+        t = teclas_adb.time.monotonic()
+        ok(t)
+        m.letra('G')
+        ok(t + 1)
+        ok(t + 2)
+        m.agir('baixo', False, 'tecla', t + 3)
+        ok(t + 4)
+        self.assertEqual(foi, ['ok', 'G', 'ENTER', 'ENTER', 'baixo', 'ok'])
 
 
 class TestTeclasADB(unittest.TestCase):

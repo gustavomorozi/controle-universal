@@ -4,6 +4,7 @@ import subprocess
 import threading
 import time
 
+from .digitar import digitar, registrar
 from .registro import log
 
 SEM_JANELA = 0x08000000
@@ -18,7 +19,7 @@ class MouseTV(threading.Thread):
         self.adb, self.endereco = adb, endereco
         self.querer, self.p, self.pronto = False, None, False
         self.dx = self.dy = self.cliques = 0
-        self.trava, self.acorda = threading.Lock(), threading.Event()
+        self.trava, self.acorda, self.envio = threading.Lock(), threading.Event(), threading.Lock()
 
     def escolher(self, sim):
         self.querer = sim
@@ -45,8 +46,18 @@ class MouseTV(threading.Thread):
         return x, y, c
 
     def _manda(self, **k):
-        self.p.stdin.write((json.dumps(k) + '\n').encode())
-        self.p.stdin.flush()
+        with self.envio:
+            self.p.stdin.write((json.dumps(k) + '\n').encode())
+            self.p.stdin.flush()
+
+    def letra(self, tecla, shift=False):
+        if not self.pronto:
+            return False
+        try:
+            return digitar(self._manda, tecla, shift)
+        except (OSError, AttributeError):  # caiu agora: a outra linha reabre
+            self.acorda.set()
+            return False
 
     def _relatorio(self, botoes, x, y):
         self._manda(id=1, command='report', report=[botoes, x & 255, y & 255, 0])
@@ -60,7 +71,8 @@ class MouseTV(threading.Thread):
         self.p = subprocess.Popen([self.adb, '-s', self.endereco, 'shell', 'hid', '-'], stdin=subprocess.PIPE,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=SEM_JANELA)
         self._manda(id=1, command='register', name='Controle Universal', vid=0x1234, pid=0x5678, bus='bluetooth', descriptor=DESCRITOR)
-        time.sleep(1.5)
+        registrar(self._manda)
+        time.sleep(2)
         if self.p.poll() is not None:
             raise OSError('a TV fechou o mouse')
         self.tirar()

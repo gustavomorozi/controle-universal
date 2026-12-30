@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 
+from .digitar import digitar, registrar
 from .registro import log
 
 SEM_JANELA = 0x08000000
@@ -47,6 +48,17 @@ class TeclasADB(threading.Thread):
         self.acorda.set()
         return False
 
+    def letra(self, tecla, shift=False):
+        with self.trava:
+            if not self.pronto or self.p.poll() is not None:
+                return False
+            try:
+                return digitar(self._manda, tecla, shift)
+            except OSError:
+                self.pronto = False
+        self.acorda.set()
+        return False
+
     def _manda(self, **k):
         self.p.stdin.write((json.dumps({'id': 1, **k}) + '\n').encode())
         self.p.stdin.flush()
@@ -62,6 +74,7 @@ class TeclasADB(threading.Thread):
         self.p = subprocess.Popen([self.adb, '-s', self.endereco, 'shell', 'hid', '-'], stdin=subprocess.PIPE,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=SEM_JANELA)
         self._manda(command='register', name=NOME, vid=0x1234, pid=0x5679, bus='bluetooth', descriptor=DESCRITOR)
+        registrar(self._manda)
         for _ in range(12):  # o aparelho leva uns 2 segundos para criar o controle; antes disso os toques se perdem
             if self.p.poll() is not None:
                 raise OSError('o aparelho não aceitou o controle')

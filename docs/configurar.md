@@ -28,7 +28,7 @@ Os nomes de botão são: `cima`, `baixo`, `esquerda`, `direita`, `ok`, `voltar`,
 | `botoes` | Para cada botão, o que entra no `{botao}`. Botão que não está na lista não faz nada |
 | `energia` | O comando do OK segurado (opcional) |
 | `segurar` | Segundos entre as repetições de um botão; `false` para não repetir |
-| `letras` | `true` para mandar o teclado do controle (Android TV) |
+| `letras` | `true` para mandar o teclado do controle. O aparelho precisa ter `mouse` ou `teclas_adb` funcionando: as letras vão pela mesma ligação |
 | `mouse` | `true` para mandar o mouse do controle (Android TV) |
 | `acordar` | IP do emissor infravermelho, para ele responder mais rápido (opcional; veja [por quê](como-foi-feito.md#8-tirando-o-atraso-do-infravermelho)) |
 | `voz` | `true` se o botão do microfone fala com a busca desta Android TV (veja [Voz](#voz-pelo-microfone-do-controle)) |
@@ -89,7 +89,7 @@ Para um projetor ou TV box com Android e depuração pela rede, no lugar do infr
 "teclas_adb": { "adb": "C:/platform-tools/adb.exe", "endereco": "IP-DO-APARELHO:5555" }
 ```
 
-Mantenha também `botoes` e `energia`: eles são usados quando o aparelho está fora da rede, nos 2 segundos seguintes à escolha e para ligar e desligar. Só os botões que estão em `botoes` funcionam.
+Mantenha também `botoes` e `energia`: eles são usados quando o aparelho está fora da rede, nos 2 segundos seguintes à escolha e para ligar e desligar. Só os botões que estão em `botoes` funcionam. Com `"letras": true`, o teclado do controle também digita nele.
 
 ## Botão do microfone
 

@@ -87,6 +87,15 @@ O Android tem um comando de testes, o `hid`, que cria um teclado ou mouse virtua
 
 Com o ponteiro ligado, o OK do controle já chega ao PC como clique, então é clique na TV também. Com ele desligado, chega como Enter e é o OK da TV.
 
+### As letras e o Enter
+
+As letras iam pelo Home Assistant, que respondia "deu certo", e nada aparecia na TV. O registro dela mostrou o motivo: o controle pela rede do Google recusa teclas de letra. Agora elas vão por um teclado virtual, criado na mesma ligação do mouse.
+
+O Enter teve dois problemas:
+
+- **Ele chega ao PC igual ao OK.** Por isso, depois de letras e até outro botão ser apertado, o programa trata como Enter.
+- **O Enter comum nem sempre pesquisa.** No SmartTube, depois de um OK dentro do campo, ele é ignorado. O Enter do teclado numérico funcionou nos dois casos.
+
 ## 10. Botões do projetor pela rede
 
 O mesmo `hid` cria um controle remoto virtual em um projetor com Android. No nosso, cada toque levou cerca de 11 milésimos de segundo, contra 17 do Broadlink. A diferença não se sente; a vantagem é não depender do infravermelho.
@@ -126,6 +135,7 @@ Nos testes de verdade, use um aparelho inofensivo. Nunca o portão.
 | [acordado.py](../controle/acordado.py) | Não deixa o emissor infravermelho cochilar |
 | [mouse_tv.py](../controle/mouse_tv.py) | Mouse na Android TV |
 | [teclas_adb.py](../controle/teclas_adb.py) | Botões pela rede em aparelhos com Android |
+| [digitar.py](../controle/digitar.py) | Teclado virtual para as letras e o Enter |
 | [voz.py](../controle/voz.py) | Manda a fala para a TV ou para o assistente |
 | [mic_bluetooth.py](../controle/mic_bluetooth.py) | Som do microfone pelo Bluetooth |
 | [voz_ligacao.py](../controle/voz_ligacao.py) | Liga o programa principal ao da voz |

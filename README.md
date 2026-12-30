@@ -21,7 +21,7 @@ O controle continua pareado só com o PC. Um programa pequeno em Python (sem nad
 | Setas, voltar e volume | Vão para o aparelho escolhido. Setas e volume repetem ao segurar |
 | OK rápido | OK |
 | OK segurado por 1 segundo | Liga ou desliga o aparelho |
-| Mouse e teclado do controle | Funcionam na Android TV |
+| Mouse e teclado do controle | O mouse funciona na Android TV; o teclado, em aparelhos com Android e depuração pela rede. O Enter depois das letras pesquisa |
 | Microfone | Fala com a busca do Google na Android TV, ou com um assistente no PC, pelo microfone do próprio controle (opcional) |
 
 Com o computador escolhido, ou com o Home Assistant fora do ar, o controle mexe no próprio computador, como sempre.
@@ -88,6 +88,7 @@ O arquivo `controle.log` mostra cada botão reconhecido e cada erro. Ele não gu
 - A voz e os botões direto pela rede são recentes e foram usados em uma casa só. Se algo falhar no seu, abra uma issue com o trecho do `controle.log`.
 - As setas e o Enter do teclado **do computador** também vão para o aparelho enquanto ele estiver escolhido, menos logo depois de você digitar. O Windows não diz de qual teclado veio uma tecla bloqueada.
 - A primeira letra digitada no teclado do controle também aparece no computador.
+- O teclado fica pronto uns 3 segundos depois de escolher o aparelho. O que for digitado antes se perde.
 - Pelo adaptador USB, só o próprio controle abre o microfone. Pelo Bluetooth, o PC também consegue.
 - Infravermelho não tem resposta: o programa sabe que enviou, não que o aparelho obedeceu.
 - Não funciona sobre janelas abertas como administrador nem com a tela do PC bloqueada.

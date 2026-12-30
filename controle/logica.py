@@ -1,4 +1,5 @@
 """As decisões, sem nada do Windows nem da rede: dá para testar tudo sem o controle na mão."""
+import time
 
 TECLAS = {0x26: 'cima', 0x28: 'baixo', 0x25: 'esquerda', 0x27: 'direita', 0x0D: 'ok', 0xA6: 'voltar', 0xAC: 'inicio',
           0xAA: 'microfone', 0xAF: 'volume_mais', 0xAE: 'volume_menos', 0xAD: 'mudo'}
@@ -249,6 +250,25 @@ def clima_mudou(antes, c, nome):
     return []
 
 
+class EnterDePesquisa:
+    """O Enter do teclado do controle e o OK chegam iguais. Depois de letras e até outro botão, vale como Enter:
+    pesquisa, e em cima de um item abre do mesmo jeito."""
+
+    def __init__(self):
+        self.quando = -999.0
+
+    def letra(self, agora):
+        self.quando = agora
+
+    def botao(self, nome, origem, agora):
+        if nome in ('volume_mais', 'volume_menos', 'mudo'):
+            return False
+        if nome == 'ok' and origem == 'tecla' and agora - self.quando < 120:
+            return True
+        self.quando = -999.0
+        return False
+
+
 class Maestro:
     """Junta tudo. Recebe os toques e chama: enviar(chamada, nome, repetido), falar(nomes, espera), microfone(), clicar()."""
 
@@ -256,7 +276,7 @@ class Maestro:
         self.cfg, self.enviar, self.falar, self.microfone, self.mouse, self.log = cfg, enviar, falar, microfone, mouse, log
         self.opcao, self.clima = None, {}
         self.unico, self.ok, self.casinha, self.segurar = SemRepetido(), BotaoOk(), Casinha(), Segurar()
-        self.cliques = Cliques()
+        self.cliques, self.pesquisa, self.shift = Cliques(), EnterDePesquisa(), lambda: False
         self.antes, self.ultimo, self.por_clique = None, 0.0, False
 
     @property
@@ -284,7 +304,8 @@ class Maestro:
 
     def letra(self, tecla):
         if self.aparelho and self.aparelho.letras:
-            self.enviar(self.aparelho.chamada(tecla), 'letra', False)
+            self.pesquisa.letra(time.monotonic())
+            self.enviar({'tecla': tecla, 'shift': self.shift()}, 'letra', False)
 
     def agir(self, nome, repetido, origem, agora):
         if nome == 'microfone':
@@ -319,6 +340,9 @@ class Maestro:
             return
         if not repetido:
             self.log('botão', nome, f'({origem})')
+        if not repetido and self.pesquisa.botao(nome, origem, agora) and a.letras:
+            self.enviar({'tecla': 'ENTER', 'shift': False}, 'letra', False)
+            return
         chamada = a.botoes.get(nome)
         if chamada and (not repetido or a.repete(nome, agora - self.ultimo)):
             self.ultimo = agora

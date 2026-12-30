@@ -45,7 +45,22 @@ def principal():
     teclado = Teclado(maestro.agir)
     entrada = Entrada(cfg, maestro, teclado, mouse)
 
+    def digitar(tecla, shift):
+        """Pelo teclado virtual. Sem ele, só voltar e Enter têm outro caminho: o botão de mesmo efeito."""
+        a, t = maestro.aparelho, teclas.get(maestro.opcao)
+        onde = t or (mouse if a and a.mouse else None)
+        if onde and onde.letra(tecla, shift):
+            return
+        botao = {'BACK': 'voltar', 'ENTER': 'ok'}.get(tecla)
+        if a and botao in a.botoes:
+            rede.enviar(a.botoes[botao], botao, False)
+        elif not botao:
+            log('letra não enviada: o aparelho está sem teclado pela rede')
+
     def pela_rede(chamada, nome):
+        if nome == 'letra':
+            digitar(**chamada)
+            return True
         a = maestro.aparelho
         t = teclas.get(maestro.opcao)
         return bool(t and a and a.botoes.get(nome) is chamada and t.tecla(nome))

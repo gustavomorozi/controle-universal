@@ -94,6 +94,7 @@ class Entrada:
 
     def __init__(self, cfg, maestro, teclado, mouse=None):
         self.cfg, self.maestro, self.teclado, self.mouse = cfg, maestro, teclado, mouse
+        maestro.shift = lambda: bool(u.GetAsyncKeyState(0x10) & 0x8000)
         self.u, self.k = bibliotecas()
         self.k.CreateMutexW(None, False, 'ControleUniversalHA')
         if C.get_last_error() == 183:
