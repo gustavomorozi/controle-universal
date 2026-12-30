@@ -36,6 +36,9 @@ class Aparelho:
         self.acordar = d.get('acordar')
         self.voz = bool(d.get('voz'))
         self.teclas_adb = d.get('teclas_adb')
+        self.ok_pausa = (self.teclas_adb or {}).get('ok_pausa')
+        if self.ok_pausa and not re.fullmatch(r'\w+(\.\w+)+', self.ok_pausa, re.ASCII):
+            raise ValueError(f'{self.opcao}: "ok_pausa" é o nome do pacote do aplicativo, por exemplo com.stremio.one')
         # segundos entre repetições ao segurar; false = não repete
         self.segurar = d.get('segurar', {})
         errados = [b for b in (*d.get('botoes', {}), *self.segurar) if b not in BOTOES]
@@ -68,6 +71,7 @@ class Config:
         self.fala_pc = d.get('fala_pc', self.este_pc)
         self.ids = [i.upper() for i in d['controle']['ids']]
         self.midia = {int(k, 16): v for k, v in d['controle']['botoes'].items()}
+        self.casinha_no_pc = bool(d['controle'].get('casinha_no_pc'))
         self.aparelhos = {a.opcao: a for a in map(Aparelho, d['aparelhos'])}
         todos = [self.este_pc, *self.aparelhos]
         if len(set(todos)) != len(d['aparelhos']) + 1:

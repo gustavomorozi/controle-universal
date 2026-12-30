@@ -29,7 +29,7 @@ def principal():
     mouse = MouseTV(cfg.mouse_tv['adb'], cfg.mouse_tv['endereco']) if cfg.mouse_tv else None
 
     voz = Voz() if cfg.voz else None
-    teclas = {a.opcao: TeclasADB(a.teclas_adb['adb'], a.teclas_adb['endereco'], a.opcao) for a in cfg.aparelhos.values() if a.teclas_adb}
+    teclas = {a.opcao: TeclasADB(a.teclas_adb['adb'], a.teclas_adb['endereco'], a.opcao, a.ok_pausa) for a in cfg.aparelhos.values() if a.teclas_adb}
 
     def microfone():
         """A voz vai para o aparelho que aceita; nos outros, chama o assistente."""
@@ -63,6 +63,12 @@ def principal():
             return True
         a = maestro.aparelho
         t = teclas.get(maestro.opcao)
+        if nome == 'ok_pausa':
+            nome = 'ok'
+            if t and a and a.botoes.get(nome) is chamada and t.tem_filme() and t.tecla('pausar'):
+                log('ok: pausa ou continua o filme')
+                return True
+            maestro.pausa.menu(time.monotonic())
         return bool(t and a and a.botoes.get(nome) is chamada and t.tecla(nome))
 
     def escolheu(opcao):

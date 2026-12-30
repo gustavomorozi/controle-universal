@@ -15,6 +15,7 @@ Comece pelo [config.exemplo.json](../config.exemplo.json).
 | `controle.ids` | Trecho `VID...PID...` do controle. Pode ter mais de um, por exemplo Bluetooth e dongle |
 | `ordem` | Ordem da troca pela casinha, com todas as opções (opcional; sem ela, `este_pc` vem primeiro) |
 | `controle.botoes` | Código de mídia para nome do botão |
+| `controle.casinha_no_pc` | `true` para a casinha e a pesquisa abrirem o navegador quando `este_pc` está escolhido. Sem ele, ficam bloqueadas, também no teclado do computador (opcional) |
 
 Os nomes de botão são: `cima`, `baixo`, `esquerda`, `direita`, `ok`, `voltar`, `inicio`, `menu`, `volume_mais`, `volume_menos`, `mudo`. Em `controle.botoes` também vale `microfone`. As setas e o OK chegam como teclas comuns e não precisam de código.
 
@@ -90,6 +91,18 @@ Para um projetor ou TV box com Android e depuração pela rede, no lugar do infr
 ```
 
 Mantenha também `botoes` e `energia`: eles são usados quando o aparelho está fora da rede, nos 2 segundos seguintes à escolha e para ligar e desligar. Só os botões que estão em `botoes` funcionam. Com `"letras": true`, o teclado do controle também digita nele.
+
+### Pausar o filme no primeiro OK
+
+No Stremio, o primeiro OK só mostra o menu, e o segundo pausa. Para pausar já no primeiro, diga o pacote do aplicativo:
+
+```json
+"teclas_adb": { "adb": "C:/platform-tools/adb.exe", "endereco": "IP-DO-APARELHO:5555", "ok_pausa": "com.stremio.one" }
+```
+
+- Vale com o filme na tela e nenhum outro botão nos últimos 10 segundos; o volume não conta. Fora disso, o OK é o de sempre.
+- Se aparecer um botão sozinho na tela, como "próximo episódio", aperte uma seta antes do OK. Senão ele pausa.
+- Só funciona em aparelhos com chip Amlogic que deixam a depuração ler `/sys/class/vdec/vdec_status`. Confira com um filme aberto: `adb shell cat /sys/class/vdec/vdec_status` precisa mostrar `frame width`. Nos outros, o OK continua normal.
 
 ## Botão do microfone
 

@@ -8,13 +8,18 @@ LETRAS = {**{v: chr(v) for v in (*range(0x41, 0x5B), *range(0x30, 0x3A))},
           0x20: 'SPACE', 0x08: 'DEL', 0x1B: 'BACK', 0x09: 'TAB', 0x21: 'PAGE_UP', 0x22: 'PAGE_DOWN', 0xBE: 'PERIOD', 0xBC: 'COMMA',
           0xBD: 'MINUS', 0xBB: 'EQUALS', 0xDB: 'LEFT_BRACKET', 0xDD: 'RIGHT_BRACKET', 0xBA: 'SEMICOLON', 0xDE: 'APOSTROPHE',
           0xBF: 'SLASH', 0xDC: 'BACKSLASH'}
-MODIFICADORAS = {0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5}
+TECLA_WINDOWS = {0x5B, 0x5C}
+MODIFICADORAS = {0x10, 0x11, 0x12, 0x14, *TECLA_WINDOWS, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5}
+# teclas que abrem programa no PC (navegador, e-mail, música, calculadora). Não dá para desfazer: ou barra antes, ou já abriu
+ABRE_PROGRAMA = {*range(0xA6, 0xAD), *range(0xB4, 0xB8)}
+CASINHA_E_PESQUISA = {0xAC, 0xAA}
 
 
 class Teclado:
     """Decide se uma tecla é bloqueada no PC. Quem bloqueia não sabe de qual teclado ela veio, então:
     - setas e Enter são desviadas, menos logo depois de alguém digitar no teclado do PC;
-    - a 1ª letra passa, o Windows conta de onde veio, e só então as próximas vão para a TV."""
+    - a 1ª letra passa, o Windows conta de onde veio, e só então as próximas vão para a TV;
+    - as que não servem no aparelho escolhido são bloqueadas do mesmo jeito, para não mexer no PC."""
 
     def __init__(self, agir):
         self.agir, self.letra = agir, None
@@ -25,13 +30,14 @@ class Teclado:
             return False
         nome = TECLAS.get(vk)
         if nome is None:
-            if vk not in LETRAS or not self.letra:
+            if vk in MODIFICADORAS and vk not in TECLA_WINDOWS:
                 return False
             if desceu and (vk in self.presas or agora - self.do_controle < 4):
                 self.do_controle = agora
                 if vk not in self.presas:
                     self.presas.add(vk)
-                    self.letra(LETRAS[vk])
+                    if self.letra and vk in LETRAS:
+                        self.letra(LETRAS[vk])
                 return True
             if not desceu and vk in self.presas:
                 self.presas.discard(vk)
@@ -59,8 +65,8 @@ class Teclado:
             return
         if not do_controle:
             self.digitou, self.do_controle = agora, -99.0
-        elif self.letra and vk in LETRAS:
-            if agora - self.do_controle > 4:
+        else:
+            if self.letra and vk in LETRAS and agora - self.do_controle > 4:
                 self.letra(LETRAS[vk])
             self.do_controle = agora
 
@@ -269,6 +275,26 @@ class EnterDePesquisa:
         return False
 
 
+class OkPausa:
+    """Em alguns aplicativos de filme o 1º OK só mostra o menu, e o 2º pausa. Sem outro botão há 10 segundos,
+    o menu já sumiu: o OK pode pausar direto. Quem chamou confere se há filme; se não houver, avisa com menu()."""
+    PRAZO = 10
+
+    def __init__(self):
+        self.quando = -999.0
+
+    def menu(self, agora):
+        self.quando = agora
+
+    def botao(self, nome, agora):
+        if nome in ('volume_mais', 'volume_menos', 'mudo'):
+            return False
+        if nome == 'ok' and agora - self.quando >= self.PRAZO:
+            return True
+        self.menu(agora)
+        return False
+
+
 class Maestro:
     """Junta tudo. Recebe os toques e chama: enviar(chamada, nome, repetido), falar(nomes, espera), microfone(), clicar()."""
 
@@ -276,7 +302,7 @@ class Maestro:
         self.cfg, self.enviar, self.falar, self.microfone, self.mouse, self.log = cfg, enviar, falar, microfone, mouse, log
         self.opcao, self.clima = None, {}
         self.unico, self.ok, self.casinha, self.segurar = SemRepetido(), BotaoOk(), Casinha(), Segurar()
-        self.cliques, self.pesquisa, self.shift = Cliques(), EnterDePesquisa(), lambda: False
+        self.cliques, self.pesquisa, self.pausa, self.shift = Cliques(), EnterDePesquisa(), OkPausa(), lambda: False
         self.antes, self.ultimo, self.por_clique = None, 0.0, False
 
     @property
@@ -344,6 +370,8 @@ class Maestro:
             self.enviar({'tecla': 'ENTER', 'shift': False}, 'letra', False)
             return
         chamada = a.botoes.get(nome)
+        if chamada and a.ok_pausa and not repetido and self.pausa.botao(nome, agora):
+            nome = 'ok_pausa'
         if chamada and (not repetido or a.repete(nome, agora - self.ultimo)):
             self.ultimo = agora
             self.enviar(chamada, nome, repetido)

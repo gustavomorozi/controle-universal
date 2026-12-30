@@ -219,6 +219,14 @@ class TestTeclado(unittest.TestCase):
         self.assertFalse(self.aperta(0x0D, False, 11))
         self.assertEqual((self.letras, self.acoes), ([], []))
 
+    def test_tecla_que_nao_serve_nao_mexe_no_pc(self):
+        self.t.letra = None  # aparelho sem teclado, como o ar-condicionado
+        teclas = [0x41, 0x42, 0x74, 0x5B]  # duas letras, F5 e a tecla Windows
+        self.assertEqual([self.aperta(vk, True, 10 + i) for i, vk in enumerate(teclas)], [False, True, True, True])
+        self.assertEqual((self.letras, self.acoes), ([], []))
+        self.assertFalse(self.aperta(0x74, False, 30))
+        self.assertFalse(self.aperta(0x5B, False, 31))
+
     def test_ignora_teclas_de_programas(self):
         self.assertFalse(self.t.tecla(0x26, True, True, 10))
 

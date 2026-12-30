@@ -45,6 +45,84 @@ class TestVolume(unittest.TestCase):
         self.assertIsNone(v.apertou('volume_menos', 1.07))
 
 
+@unittest.skipUnless(sys.platform == 'win32', 'só no Windows')
+class TestCasinhaNoPC(unittest.TestCase):
+    """Casinha, pesquisa, e-mail e calculadora abrem programas: o gancho precisa barrar antes."""
+
+    def passa(self, vk, aparelho, injetada=True, **controle):
+        import ctypes as C
+
+        from controle import windows
+        e = object.__new__(windows.Entrada)
+        e.cfg = mock.Mock(casinha_no_pc=controle.get('casinha_no_pc', False))
+        e.maestro, e.teclado, e.volume = mock.Mock(aparelho=aparelho), mock.Mock(**{'tecla.return_value': False}), Volume()
+        e.u = mock.Mock(**{'CallNextHookEx.return_value': 0})
+        k = windows.KBDLL(vk, 0, 0x10 if injetada else 0, 0, 0)
+        return e._gancho_tecla(0, 0x100, C.addressof(k)) == 0
+
+    def test_com_outro_aparelho(self):
+        self.assertEqual([vk for vk in (0xA6, 0xAA, 0xAC, 0xB4, 0xB7) if self.passa(vk, mock.Mock())], [])
+        self.assertTrue(self.passa(0x41, mock.Mock()))
+
+    def test_com_o_pc_escolhido(self):
+        self.assertFalse(self.passa(0xAC, None))
+        self.assertFalse(self.passa(0xAA, None, injetada=False))
+        self.assertTrue(self.passa(0xAC, None, casinha_no_pc=True))
+        self.assertEqual([vk for vk in (0x41, 0x0D, 0xA6, 0xAF, 0xB7) if not self.passa(vk, None)], [])
+
+
+class TestOkPausa(unittest.TestCase):
+    def maestro(self, **adb):
+        foi = []
+        c = exemplo(ordem=None)
+        a = c.aparelhos['Android TV']
+        a.ok_pausa = adb.get('ok_pausa')
+        m = Maestro(c, lambda c, n, r: foi.append(n), lambda *a: None)
+        m.opcao = 'Android TV'
+        return m, foi
+
+    def ok(self, m, t):
+        m.agir('ok', False, 'tecla', t)
+        m.agir('ok_solto', False, 'tecla', t + .05)
+
+    def test_so_quando_o_menu_ja_sumiu(self):
+        m, foi = self.maestro(ok_pausa='com.stremio.one')
+        self.ok(m, 100)
+        self.ok(m, 101)  # continua o filme
+        m.agir('direita', False, 'tecla', 110)
+        self.ok(m, 112)  # escolhe no menu
+        m.agir('volume_mais', False, 'midia', 130)
+        self.ok(m, 131)  # volume não abre o menu
+        m.pausa.menu(140)  # não havia filme
+        self.ok(m, 141)
+        self.assertEqual(foi, ['ok_pausa', 'ok_pausa', 'direita', 'ok', 'volume_mais', 'ok_pausa', 'ok'])
+
+    def test_desligado_nada_muda(self):
+        m, foi = self.maestro()
+        self.ok(m, 100)
+        self.assertEqual(foi, ['ok'])
+
+    def test_config(self):
+        def com(pacote):
+            return exemplo(ordem=None, aparelhos=[{'opcao': 'X', 'teclas_adb': {'adb': 'a', 'endereco': 'b', 'ok_pausa': pacote}}])
+        self.assertEqual(com('com.stremio.one').aparelhos['X'].ok_pausa, 'com.stremio.one')
+        with self.assertRaisesRegex(ValueError, 'ok_pausa'):
+            com('com.x; reboot')
+
+    def test_pergunta_ao_aparelho(self):
+        t = teclas_adb.TeclasADB('adb', 'aparelho', 'Projetor', 'com.stremio.one')
+        self.assertFalse(t.tem_filme(.02))
+
+        def responde(f):
+            t.pronto, t.olho = True, mock.Mock(**{'poll.return_value': None})
+            t.olho.stdin.write.side_effect = lambda b: [t.respostas.put(r) for r in f(int(b))]
+            return t.tem_filme(.05)
+        self.assertTrue(responde(lambda n: [f'{n} 1\n']))
+        self.assertFalse(responde(lambda n: [f'{n} 0\n']))
+        self.assertFalse(responde(lambda n: []))
+        self.assertFalse(responde(lambda n: [f'{n - 1} 1\n', f'{n} 0\n']))  # resposta atrasada não vale
+
+
 class TestConfigNova(unittest.TestCase):
     def test_ordem(self):
         o = ['TV', 'Android TV', 'Ar-condicionado', 'Computador']
